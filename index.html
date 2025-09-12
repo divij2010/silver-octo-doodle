@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>Pomodoro Focus</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="description" content="Offline-first, feature-rich Pomodoro timer with tasks, stats, and modern UI.">
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel:#0f172a;
+      --muted:#94a3b8;
+      --text:#e2e8f0;
+      --primary:#22c55e;
+      --primary-700:#15803d;
+      --accent:#38bdf8;
+      --danger:#ef4444;
+      --ring:0 0 0 3px rgba(56,189,248,.35);
+      --radius:14px;
+    }
+    @media (prefers-color-scheme: light){
+      :root{ --bg:#f6f7fb; --panel:#ffffff; --muted:#475569; --text:#0f172a; --primary:#16a34a; --primary-700:#166534; --accent:#0284c7; --danger:#dc2626; }
+    }
+    *{ box-sizing:border-box }
+    html,body{ height:100%; }
+    body{
+      margin:0; font:16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--text); background:radial-gradient(1200px 800px at 80% -10%, rgba(56,189,248,.12), transparent 40%), radial-gradient(1000px 800px at -10% 110%, rgba(34,197,94,.12), transparent 40%), var(--bg);
+    }
+    .app{
+      max-width:1100px; margin:0 auto; padding:24px; display:grid; grid-template-columns:1.2fr .8fr; gap:24px;
+    }
+    header{
+      grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:16px;
+    }
+    .brand{ display:flex; align-items:center; gap:12px; }
+    .logo{ width:36px; height:36px; border-radius:10px; display:grid; place-items:center; background:linear-gradient(135deg, var(--accent), var(--primary)); color:white; font-weight:800; }
+    .title{ font-weight:800; letter-spacing:.3px; }
+    .actions{ display:flex; align-items:center; gap:10px; }
+    .btn{ appearance:none; border:0; padding:10px 14px; border-radius:12px; background:var(--panel); color:var(--text); cursor:pointer; box-shadow:0 1px 0 rgba(255,255,255,.08) inset, 0 1px 2px rgba(0,0,0,.25); }
+    .btn:focus{ outline:none; box-shadow:var(--ring); }
+    .btn.primary{ background:linear-gradient(180deg, var(--primary), var(--primary-700)); color:white; font-weight:700; }
+    .btn.ghost{ background:transparent; border:1px solid rgba(148,163,184,.25); }
+    .segment{ display:flex; background:var(--panel); padding:4px; border-radius:999px; }
+    .segment button{ flex:1; padding:8px 12px; border-radius:999px; border:0; cursor:pointer; background:transparent; color:var(--muted); }
+    .segment button.active{ background:rgba(56,189,248,.15); color:var(--text); }
+
+    .panel{ background:rgba(15,23,42,.65); backdrop-filter:saturate(140%) blur(12px); border:1px solid rgba(148,163,184,.15); border-radius:var(--radius); box-shadow:0 20px 40px rgba(0,0,0,.35); }
+    .timer{
+      padding:24px; display:grid; gap:18px; align-content:start;
+    }
+    .clock{ display:grid; place-items:center; padding:18px; }
+    .time{ font-size:72px; font-weight:800; letter-spacing:2px; }
+    .controls{ display:flex; gap:10px; justify-content:center; }
+    .controls .btn{ min-width:110px; }
+    .toggles{ display:flex; gap:12px; justify-content:center; color:var(--muted); font-size:14px; }
+    .toggles label{ display:flex; align-items:center; gap:8px; cursor:pointer; }
+    .switch{ width:44px; height:26px; background:#111827; border:1px solid rgba(148,163,184,.25); border-radius:999px; position:relative; transition:.2s; }
+    .switch::after{ content:""; position:absolute; top:2px; left:2px; width:20px; height:20px; background:white; border-radius:999px; transition:.2s; }
+    .switch.on{ background:linear-gradient(180deg, var(--accent), #0369a1); }
+    .switch.on::after{ transform:translateX(18px); }
+
+    .tasks{ padding:16px; display:grid; gap:12px; }
+    .tasks-header{ display:flex; justify-content:space-between; align-items:center; }
+    .task-input{ display:flex; gap:8px; }
+    input[type=text], input[type=number]{ width:100%; padding:12px 14px; border-radius:12px; border:1px solid rgba(148,163,184,.25); background:rgba(2,6,23,.6); color:var(--text); }
+    input:focus{ outline:none; box-shadow:var(--ring); }
+    .task-list{ display:grid; gap:8px; }
+    .task{ display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; background:rgba(2,6,23,.55); border:1px solid rgba(148,163,184,.15); padding:10px; border-radius:12px; }
+    .drag{ cursor:grab; opacity:.7; }
+    .task-title{ font-weight:600; }
+    .task-meta{ color:var(--muted); font-size:12px; }
+    .task-actions{ display:flex; gap:6px; }
+    .task-actions .btn{ padding:6px 10px; }
+    .task.done .task-title{ text-decoration:line-through; opacity:.6; }
+
+    .side{ display:grid; gap:24px; }
+    .settings, .stats{ padding:16px; }
+    .settings h3, .stats h3{ margin:8px 0 12px 0; }
+    .grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .row{ display:grid; gap:6px; }
+    .stat-grid{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+    .stat{ background:rgba(2,6,23,.55); border:1px solid rgba(148,163,184,.15); padding:12px; border-radius:12px; text-align:center; }
+    .muted{ color:var(--muted); }
+
+    footer{ grid-column:1/-1; text-align:center; color:var(--muted); padding:10px 0 20px; font-size:12px; }
+    .kbd{ border:1px solid rgba(148,163,184,.35); padding:1px 6px; border-radius:6px; font-size:12px; }
+
+    @media (max-width: 900px){
+      .app{ grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">⏱️</div>
+        <div class="title">Pomodoro Focus</div>
+      </div>
+      <div class="actions">
+        <div class="segment" role="tablist" aria-label="Modes">
+          <button id="mode-pomo" class="active" data-mode="pomo" aria-selected="true">Pomodoro</button>
+          <button id="mode-short" data-mode="short" aria-selected="false">Short break</button>
+          <button id="mode-long" data-mode="long" aria-selected="false">Long break</button>
+        </div>
+        <button id="installBtn" class="btn ghost" hidden>Install</button>
+        <button id="notifBtn" class="btn ghost">Enable notifications</button>
+      </div>
+    </header>
+
+    <section class="panel timer" aria-label="Timer">
+      <div class="clock">
+        <div class="time" id="time">25:00</div>
+        <div class="muted">Focus on one task at a time</div>
+      </div>
+      <div class="controls">
+        <button id="startBtn" class="btn primary">Start</button>
+        <button id="pauseBtn" class="btn" disabled>Pause</button>
+        <button id="resetBtn" class="btn ghost">Reset</button>
+      </div>
+      <div class="toggles">
+        <label><span class="switch" id="autoStartWork"></span>Auto-start pomodoros</label>
+        <label><span class="switch" id="autoStartBreaks"></span>Auto-start breaks</label>
+        <label><span class="switch" id="tickSound"></span>Tick</label>
+      </div>
+    </section>
+
+    <section class="panel tasks" aria-label="Tasks">
+      <div class="tasks-header">
+        <h3>Tasks</h3>
+        <div class="muted">Drag to reorder</div>
+      </div>
+      <div class="task-input">
+        <input id="taskTitle" type="text" placeholder="What will you work on?" autocomplete="off">
+        <input id="taskEst" type="number" placeholder="Est." min="1" max="12" value="1" style="width:100px">
+        <button id="addTask" class="btn">Add</button>
+      </div>
+      <div id="taskList" class="task-list" aria-live="polite"></div>
+    </section>
+
+    <div class="side">
+      <section class="panel settings" aria-label="Settings">
+        <h3>Settings</h3>
+        <div class="grid">
+          <div class="row">
+            <label for="pomoLen">Pomodoro minutes</label>
+            <input id="pomoLen" type="number" min="1" max="120" value="25">
+          </div>
+          <div class="row">
+            <label for="shortLen">Short break minutes</label>
+            <input id="shortLen" type="number" min="1" max="60" value="5">
+          </div>
+          <div class="row">
+            <label for="longLen">Long break minutes</label>
+            <input id="longLen" type="number" min="1" max="60" value="15">
+          </div>
+          <div class="row">
+            <label for="longEvery">Long break every N pomodoros</label>
+            <input id="longEvery" type="number" min="1" max="12" value="4">
+          </div>
+        </div>
+      </section>
+
+      <section class="panel stats" aria-label="Stats">
+        <h3>Stats</h3>
+        <div class="stat-grid">
+          <div class="stat"><div class="muted">Today</div><div id="statToday" style="font-weight:700; font-size:20px;">0</div></div>
+          <div class="stat"><div class="muted">This week</div><div id="statWeek" style="font-weight:700; font-size:20px;">0</div></div>
+          <div class="stat"><div class="muted">Total</div><div id="statTotal" style="font-weight:700; font-size:20px;">0</div></div>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      Keyboard: <span class="kbd">Space</span> Start/Pause · <span class="kbd">R</span> Reset · <span class="kbd">1/2/3</span> Modes · <span class="kbd">N</span> New Task
+    </footer>
+  </div>
+
+  <script>
+  ;(() => {
+    const qs = (sel, el=document) => el.querySelector(sel)
+    const qsa = (sel, el=document) => Array.from(el.querySelectorAll(sel))
+    const storage = {
+      get(key, fallback){ try{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback }catch{ return fallback } },
+      set(key, value){ try{ localStorage.setItem(key, JSON.stringify(value)) }catch{} }
+    }
+
+    const defaultConfig = {
+      pomoMin: 25,
+      shortMin: 5,
+      longMin: 15,
+      longEvery: 4,
+      autoStartWork: false,
+      autoStartBreaks: false,
+      tick: false
+    }
+    const state = {
+      mode: 'pomo', // 'pomo' | 'short' | 'long'
+      remainingSec: defaultConfig.pomoMin * 60,
+      running: false,
+      interval: null,
+      completedPomos: 0,
+      tasks: [],
+      stats: { byDay: {}, total: 0 }
+    }
+    const config = Object.assign({}, defaultConfig, storage.get('config', {}))
+    Object.assign(state, storage.get('state', { tasks: [], stats: { byDay: {}, total: 0 } }))
+
+    // Elements
+    const timeEl = qs('#time')
+    const startBtn = qs('#startBtn')
+    const pauseBtn = qs('#pauseBtn')
+    const resetBtn = qs('#resetBtn')
+    const modeBtns = [qs('#mode-pomo'), qs('#mode-short'), qs('#mode-long')]
+
+    const inputs = {
+      pomoLen: qs('#pomoLen'),
+      shortLen: qs('#shortLen'),
+      longLen: qs('#longLen'),
+      longEvery: qs('#longEvery')
+    }
+    const switches = {
+      autoStartWork: qs('#autoStartWork'),
+      autoStartBreaks: qs('#autoStartBreaks'),
+      tick: qs('#tickSound')
+    }
+
+    const taskTitle = qs('#taskTitle')
+    const taskEst = qs('#taskEst')
+    const addTaskBtn = qs('#addTask')
+    const taskList = qs('#taskList')
+
+    const notifBtn = qs('#notifBtn')
+    const installBtn = qs('#installBtn')
+
+    // Audio (WebAudio for tick and bell)
+    const audioCtx = typeof window.AudioContext !== 'undefined' ? new AudioContext() : null
+    const playBeep = (freq=880, duration=0.11) => {
+      if(!audioCtx) return
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.frequency.value = freq; o.type = 'sine';
+      g.gain.value = 0.0001; g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime)
+      o.connect(g); g.connect(audioCtx.destination)
+      o.start(); g.gain.exponentialRampToValueAtTime(0.2, audioCtx.currentTime + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration)
+      o.stop(audioCtx.currentTime + duration)
+    }
+    const playTick = () => { if(config.tick) playBeep(440, 0.03) }
+    const chime = () => { playBeep(880, 0.12); setTimeout(()=>playBeep(660, 0.12), 120) }
+
+    function formatTime(sec){ const m = Math.floor(sec/60).toString().padStart(2,'0'); const s = Math.floor(sec%60).toString().padStart(2,'0'); return `${m}:${s}` }
+    function save(){ storage.set('config', config); storage.set('state', { mode: state.mode, remainingSec: state.remainingSec, tasks: state.tasks, stats: state.stats, completedPomos: state.completedPomos }) }
+    function setMode(next){ state.mode = next; const mins = next==='pomo'?config.pomoMin: next==='short'?config.shortMin: config.longMin; state.remainingSec = mins * 60; state.running = false; clearInterval(state.interval); state.interval = null; startBtn.disabled=false; pauseBtn.disabled=true; updateUI(); selectModeBtn(next); save() }
+    function selectModeBtn(m){ modeBtns.forEach(b=>{ const on = b.dataset.mode===m; b.classList.toggle('active', on); b.setAttribute('aria-selected', on?'true':'false') }) }
+    function updateClock(){ timeEl.textContent = formatTime(state.remainingSec) }
+    function updateUI(){ updateClock(); renderTasks(); updateStats(); Object.assign(inputs, inputs); inputs.pomoLen.value = config.pomoMin; inputs.shortLen.value = config.shortMin; inputs.longLen.value = config.longMin; inputs.longEvery.value = config.longEvery; Object.keys(switches).forEach(k=>switches[k].classList.toggle('on', !!config[k])) }
+    function tick(){ if(!state.running) return; state.remainingSec -= 1; playTick(); if(state.remainingSec<=0){ state.running=false; clearInterval(state.interval); state.interval=null; onTimerEnd() } updateClock() }
+
+    function onTimerEnd(){
+      chime(); notify(`${labelForMode(state.mode)} finished`)
+      if(state.mode==='pomo'){
+        state.completedPomos += 1
+        addStatPomo()
+        completeActiveTaskPomodoro()
+        const isLong = state.completedPomos % config.longEvery === 0
+        setMode(isLong? 'long' : 'short')
+        if((isLong && config.autoStartBreaks) || (!isLong && config.autoStartBreaks)) start()
+      } else {
+        setMode('pomo')
+        if(config.autoStartWork) start()
+      }
+      save()
+    }
+
+    function labelForMode(m){ return m==='pomo'? 'Pomodoro' : m==='short'? 'Short break' : 'Long break' }
+    function start(){ if(state.running) return; if(audioCtx && audioCtx.state==='suspended') audioCtx.resume(); state.running=true; startBtn.disabled=true; pauseBtn.disabled=false; state.interval = setInterval(tick, 1000) }
+    function pause(){ state.running=false; startBtn.disabled=false; pauseBtn.disabled=true; clearInterval(state.interval); state.interval=null }
+    function reset(){ const mins = state.mode==='pomo'?config.pomoMin: state.mode==='short'?config.shortMin: config.longMin; state.remainingSec = mins*60; pause(); updateClock(); save() }
+
+    // Stats
+    function addStatPomo(){ const day = new Date().toISOString().slice(0,10); state.stats.byDay[day] = (state.stats.byDay[day]||0)+1; state.stats.total = (state.stats.total||0)+1 }
+    function sumWeek(){ const now = new Date(); const start = new Date(now); start.setDate(now.getDate()-6); let n=0; for(const k of Object.keys(state.stats.byDay||{})){ const d = new Date(k); if(d>=start && d<=now) n+= state.stats.byDay[k] } return n }
+    function updateStats(){ qs('#statToday').textContent = (state.stats.byDay[new Date().toISOString().slice(0,10)]||0); qs('#statWeek').textContent = sumWeek(); qs('#statTotal').textContent = (state.stats.total||0) }
+
+    // Tasks
+    function addTask(title, est){ const t = { id: crypto.randomUUID(), title:title.trim(), est: Math.max(1, Math.min(12, Number(est)||1)), done:false, donePomos:0, createdAt: Date.now() }; state.tasks.push(t); save(); renderTasks(); return t }
+    function deleteTask(id){ state.tasks = state.tasks.filter(t=>t.id!==id); save(); renderTasks() }
+    function toggleTaskDone(id){ const t = state.tasks.find(t=>t.id===id); if(!t) return; t.done = !t.done; save(); renderTasks() }
+    function completeActiveTaskPomodoro(){ const t = state.tasks.find(t=>!t.done); if(!t) return; t.donePomos = (t.donePomos||0)+1; if(t.donePomos>=t.est) t.done=true }
+    function moveTask(from, to){ const a = state.tasks.splice(from,1)[0]; state.tasks.splice(to,0,a); save(); renderTasks() }
+    function renderTasks(){ taskList.innerHTML=''; state.tasks.forEach((t, idx)=>{ const row = document.createElement('div'); row.className = 'task' + (t.done?' done':''); row.draggable=true; row.dataset.id = t.id; row.innerHTML = `<div class="drag" aria-label="Drag">☰</div><div><div class="task-title">${escapeHtml(t.title)}</div><div class="task-meta">${t.donePomos||0}/${t.est} pomodoros</div></div><div class="task-actions"><button class="btn ghost" data-act="done">${t.done?'Undo':'Done'}</button><button class="btn ghost" data-act="del">Delete</button></div>`; row.addEventListener('dragstart', e=>{ e.dataTransfer.setData('text/plain', idx.toString()); row.style.opacity=.6 }); row.addEventListener('dragend', ()=> row.style.opacity=''); row.addEventListener('dragover', e=> e.preventDefault()); row.addEventListener('drop', e=>{ e.preventDefault(); const from = Number(e.dataTransfer.getData('text/plain')); const to = idx; if(!Number.isNaN(from)) moveTask(from, to) }); row.addEventListener('click', e=>{ const btn = e.target.closest('button'); if(!btn) return; const act = btn.dataset.act; if(act==='del') deleteTask(t.id); if(act==='done') toggleTaskDone(t.id) }); taskList.appendChild(row) }) }
+    function escapeHtml(s){ return s.replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])) }
+
+    // Settings bind
+    inputs.pomoLen.addEventListener('change', ()=>{ config.pomoMin = clamp(+inputs.pomoLen.value,1,120); if(state.mode==='pomo') reset(); save() })
+    inputs.shortLen.addEventListener('change', ()=>{ config.shortMin = clamp(+inputs.shortLen.value,1,60); if(state.mode==='short') reset(); save() })
+    inputs.longLen.addEventListener('change', ()=>{ config.longMin = clamp(+inputs.longLen.value,1,60); if(state.mode==='long') reset(); save() })
+    inputs.longEvery.addEventListener('change', ()=>{ config.longEvery = clamp(+inputs.longEvery.value,1,12); save() })
+    Object.keys(switches).forEach(k=>{ switches[k].addEventListener('click',()=>{ config[k]=!config[k]; switches[k].classList.toggle('on', !!config[k]); save() }) })
+
+    // Mode tabs
+    modeBtns.forEach(b=> b.addEventListener('click', ()=> setMode(b.dataset.mode)))
+
+    // Controls
+    startBtn.addEventListener('click', start)
+    pauseBtn.addEventListener('click', pause)
+    resetBtn.addEventListener('click', reset)
+
+    // Task add
+    addTaskBtn.addEventListener('click', ()=>{ if(taskTitle.value.trim()){ addTask(taskTitle.value, taskEst.value); taskTitle.value=''; setTimeout(()=>taskTitle.focus(),0) } })
+    taskTitle.addEventListener('keydown', e=>{ if(e.key==='Enter'){ addTaskBtn.click() } })
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', e=>{
+      if(e.target instanceof HTMLInputElement) return
+      if(e.code==='Space'){ e.preventDefault(); state.running? pause(): start() }
+      if(e.key==='r' || e.key==='R'){ reset() }
+      if(e.key==='1'){ setMode('pomo') }
+      if(e.key==='2'){ setMode('short') }
+      if(e.key==='3'){ setMode('long') }
+      if(e.key==='n' || e.key==='N'){ taskTitle.focus() }
+    })
+
+    // Notifications & install
+    notifBtn.addEventListener('click', async ()=>{ try{ const res = await Notification.requestPermission(); if(res==='granted'){ notify('Notifications enabled'); notifBtn.disabled=true } }catch{} })
+    let deferredPrompt = null
+    window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); deferredPrompt = e; installBtn.hidden=false })
+    installBtn.addEventListener('click', async ()=>{ if(!deferredPrompt) return; deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice; if(outcome==='accepted'){ installBtn.hidden=true } deferredPrompt = null })
+
+    function notify(body){ try{ if(window.Notification && Notification.permission==='granted'){ new Notification('Pomodoro Focus', { body }) } }catch{} }
+    function clamp(n,min,max){ return Math.min(Math.max(n,min),max) }
+
+    // Init
+    function hydrate(){
+      inputs.pomoLen.value = config.pomoMin
+      inputs.shortLen.value = config.shortMin
+      inputs.longLen.value = config.longMin
+      inputs.longEvery.value = config.longEvery
+      Object.keys(switches).forEach(k=>switches[k].classList.toggle('on', !!config[k]))
+      if(state.mode) selectModeBtn(state.mode); if(typeof state.remainingSec==='number'){ timeEl.textContent = formatTime(state.remainingSec) } else setMode('pomo')
+      renderTasks(); updateStats();
+    }
+    hydrate()
+
+    if('serviceWorker' in navigator){
+      window.addEventListener('load', ()=>{
+        navigator.serviceWorker.register('/service-worker.js').catch(()=>{})
+      })
+    }
+  })()
+  </script>
+</body>
+</html>
+
